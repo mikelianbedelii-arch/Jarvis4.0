@@ -72,3 +72,9 @@ Custom (JARVIS-specific): `ios-file-access`, `file-organizer-safety`,
   platform-independent core (`Packages/JarvisCore`) is compiled and tested locally.
 * GitHub `macos-26` runner image (20261130): Xcode 26.6 default, iOS 26.x simulators,
   fastlane 2.242.0, Homebrew. CI targets it.
+
+## Errata found while building (vendored skills are reference, not truth)
+
+* `foundation-models` documents `@Guide(description:, .options([...]))` for string choices. The iOS 26.5 SDK rejects it
+  ("reference to member 'options' cannot be resolved"); the working constraint is `.anyOf([...])`. Found by a CI compile
+  failure, fixed in commit `ff8bf6c`. Vendored files are left byte-identical to their pinned source (see `PROVENANCE.md`); this note is the correction.
