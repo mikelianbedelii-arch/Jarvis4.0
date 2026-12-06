@@ -10,7 +10,7 @@ import FoundationModels
 @Generable(description: "A filing suggestion for one file")
 struct FilingSuggestion {
     @Guide(description: "What kind of file this is",
-           .options(["document", "spreadsheet", "presentation", "image", "screenshot", "audio", "video",
+           .anyOf(["document", "spreadsheet", "presentation", "image", "screenshot", "audio", "video",
                      "archive", "code", "book", "installer", "other"]))
     var category: String
 
