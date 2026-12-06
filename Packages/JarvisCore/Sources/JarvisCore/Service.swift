@@ -33,6 +33,12 @@ public struct OrganizeReport: Sendable {
     public var scan: ScanResult
     public var plan: OrganizationPlan
     public var outcome: ExecutionOutcome
+
+    public init(scan: ScanResult, plan: OrganizationPlan, outcome: ExecutionOutcome) {
+        self.scan = scan
+        self.plan = plan
+        self.outcome = outcome
+    }
 }
 
 /// scan → propose → plan → execute, with the journal recording the batch.

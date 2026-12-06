@@ -197,10 +197,11 @@ final class JarvisEngine {
         }
         phase = .working(initialStatus)
         result = nil
+        let sink: @Sendable (OrganizeProgress) -> Void = { [weak self] progress in
+            Task { @MainActor in self?.show(progress) }
+        }
         currentTask = Task { [weak self] in
-            let outcome = await work { progress in
-                Task { @MainActor [weak self] in self?.show(progress) }
-            }
+            let outcome = await work(sink)
             guard let self else { return }
             self.currentTask = nil
             self.result = outcome
