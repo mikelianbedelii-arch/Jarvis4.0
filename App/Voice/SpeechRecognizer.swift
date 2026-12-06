@@ -72,7 +72,7 @@ final class SpeechRecognizer {
             let input = audioEngine.inputNode
             let format = input.outputFormat(forBus: 0)
             input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
+            Self.installTap(on: input, format: format, request: request)
             audioEngine.prepare()
             try audioEngine.start()
         } catch {
@@ -81,10 +81,7 @@ final class SpeechRecognizer {
         }
         finished = false
 
-        task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            let text = result?.bestTranscription.formattedString
-            let isFinal = result?.isFinal ?? false
-            let failed = error != nil
+        task = Self.makeTask(recognizer: recognizer, request: request) { [weak self] text, isFinal, failed in
             Task { @MainActor [weak self] in
                 guard let self, !self.finished else { return }
                 if let text, !text.isEmpty {
@@ -94,6 +91,20 @@ final class SpeechRecognizer {
                 }
                 if isFinal || failed { self.stop(deliverFinal: true) }
             }
+        }
+    }
+
+    // These closures are called on audio / recognition queues, so they are created in `nonisolated`
+    // context: a closure formed inside a main-actor method would otherwise be main-actor isolated.
+    private nonisolated static func installTap(on input: AVAudioInputNode, format: AVAudioFormat,
+                                               request: SFSpeechAudioBufferRecognitionRequest) {
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
+    }
+
+    private nonisolated static func makeTask(recognizer: SFSpeechRecognizer, request: SFSpeechAudioBufferRecognitionRequest,
+                                             handler: @escaping @Sendable (String?, Bool, Bool) -> Void) -> SFSpeechRecognitionTask {
+        recognizer.recognitionTask(with: request) { result, error in
+            handler(result?.bestTranscription.formattedString, result?.isFinal ?? false, error != nil)
         }
     }
 

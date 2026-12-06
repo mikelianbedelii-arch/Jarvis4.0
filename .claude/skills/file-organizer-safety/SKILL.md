@@ -26,7 +26,7 @@ These are invariants, not preferences. A change that weakens one is a bug.
 7. **Untrusted inputs.** File names, file *contents*, OCR text and LLM output are untrusted.
    They may influence a *name* or *folder label* only after sanitization/validation; they
    never choose a path outside the root, never run code, never trigger another action.
-8. **Dry run is the same code path** as real execution with `FileSystem` swapped for a recorder.
+8. **Preview and execution share one pure planner.** `OrganizerService.makePlan` (scan → propose → `PlanBuilder.build`) has no side effects; the preview screen shows exactly that plan and `OrganizerExecutor` applies it. The executor re-validates every operation against the disk at execution time (source still exists, containment, late name collisions), so a stale preview can never overwrite anything.
 9. **No network.** File contents never leave the device. No analytics, no cloud LLM.
 
 ## Data model (see `Packages/JarvisCore`)

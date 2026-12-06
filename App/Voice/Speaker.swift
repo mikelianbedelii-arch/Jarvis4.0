@@ -17,9 +17,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         stop()
         guard !text.isEmpty else { return }
         let utterance = AVSpeechUtterance(string: text)
-        if let language = AVSpeechSynthesisVoice.currentLanguageCode() as String? {
-            utterance.voice = AVSpeechSynthesisVoice(language: language)
-        }
+        utterance.voice = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             self.continuation = continuation

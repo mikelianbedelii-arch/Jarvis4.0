@@ -19,7 +19,7 @@ struct OrganizeFilesIntent: AppIntent {
         let command = JarvisCommand.organize(name.isEmpty ? .all : .named(name))
         let utterance = name.isEmpty ? "Organize everything (Siri)" : "Organize \(name) (Siri)"
         let result = await JarvisServices.shared.perform(command, utterance: utterance)
-        return .result(dialog: IntentDialog(stringLiteral: result.message))
+        return .result(dialog: "\(result.message)")
     }
 }
 
@@ -30,7 +30,7 @@ struct UndoLastChangeIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let result = await JarvisServices.shared.perform(.undoLast, utterance: "Undo (Siri)")
-        return .result(dialog: IntentDialog(stringLiteral: result.message))
+        return .result(dialog: "\(result.message)")
     }
 }
 
@@ -44,7 +44,7 @@ struct TellJarvisIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let result = await JarvisServices.shared.perform(CommandParser.parse(command), utterance: command)
-        return .result(dialog: IntentDialog(stringLiteral: result.message))
+        return .result(dialog: "\(result.message)")
     }
 }
 
