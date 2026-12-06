@@ -1,0 +1,53 @@
+name: Deploy to TestFlight
+
+# Manual only. Does nothing useful until the owner adds an Apple Developer account's
+# App Store Connect API key (see docs/DEPLOYMENT.md). Never runs on push/PR.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    name: Archive and upload
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: testflight
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Check prerequisites
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          JARVIS_BUNDLE_ID: ${{ vars.JARVIS_BUNDLE_ID }}
+        run: |
+          missing=""
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 APPLE_TEAM_ID JARVIS_BUNDLE_ID; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing:$missing. Add the secrets/variables described in docs/DEPLOYMENT.md first."
+            exit 1
+          fi
+
+      - name: Install tools
+        run: |
+          brew install xcodegen
+          bundle config set path vendor/bundle
+          bundle install
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Fastlane beta
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          JARVIS_BUNDLE_ID: ${{ vars.JARVIS_BUNDLE_ID }}
+        run: bundle exec fastlane beta

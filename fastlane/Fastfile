@@ -1,0 +1,48 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Build a signed App Store archive and upload it to TestFlight (needs the user's App Store Connect API key)"
+  lane :beta do
+    required = %w[ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 APPLE_TEAM_ID JARVIS_BUNDLE_ID]
+    missing = required.select { |k| ENV[k].to_s.empty? }
+    UI.user_error!("Missing required environment: #{missing.join(', ')}. See docs/DEPLOYMENT.md") unless missing.empty?
+
+    key_path = File.join(Dir.pwd, "build", "AuthKey_#{ENV['ASC_KEY_ID']}.p8")
+    FileUtils.mkdir_p(File.dirname(key_path))
+    File.write(key_path, Base64.decode64(ENV["ASC_KEY_P8_BASE64"]))
+    File.chmod(0o600, key_path)
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV["ASC_KEY_ID"],
+      issuer_id: ENV["ASC_ISSUER_ID"],
+      key_filepath: key_path,
+      in_house: false
+    )
+
+    build_number = ENV["GITHUB_RUN_NUMBER"] || Time.now.utc.strftime("%y%m%d%H%M")
+
+    build_app(
+      project: "JARVIS.xcodeproj",
+      scheme: "JARVIS",
+      configuration: "Release",
+      export_method: "app-store",
+      output_directory: "build",
+      xcargs: [
+        "PRODUCT_BUNDLE_IDENTIFIER=#{ENV['JARVIS_BUNDLE_ID']}",
+        "DEVELOPMENT_TEAM=#{ENV['APPLE_TEAM_ID']}",
+        "CURRENT_PROJECT_VERSION=#{build_number}",
+        "-allowProvisioningUpdates",
+        "-authenticationKeyPath #{key_path}",
+        "-authenticationKeyID #{ENV['ASC_KEY_ID']}",
+        "-authenticationKeyIssuerID #{ENV['ASC_ISSUER_ID']}"
+      ].join(" ")
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true
+    )
+  ensure
+    FileUtils.rm_f(key_path) if defined?(key_path) && key_path
+  end
+end

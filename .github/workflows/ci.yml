@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: JarvisCore (Linux, Swift 6)
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: swift --version
+      - run: swift test --package-path Packages/JarvisCore
+
+  privacy-guards:
+    name: Privacy and supply-chain guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: scripts/ci/privacy-guards.sh
+
+  ios:
+    name: iOS app (macOS, simulator tests)
+    runs-on: macos-26
+    needs: [core-linux, privacy-guards]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          xcrun simctl list runtimes available
+
+      - name: JarvisCore tests on macOS
+        run: swift test --package-path Packages/JarvisCore
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick simulator
+        id: sim
+        run: echo "udid=$(scripts/ci/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test (simulator, unsigned)
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test \
+            -project JARVIS.xcodeproj \
+            -scheme JARVIS \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/JARVIS.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build/xcodebuild.log
+
+      - name: Upload logs and results
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ios-build-logs
+          path: |
+            build/xcodebuild.log
+            build/JARVIS.xcresult
+          retention-days: 7

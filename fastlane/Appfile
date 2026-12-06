@@ -1,0 +1,2 @@
+# Intentionally empty of identifiers: bundle ID and team come from CI variables
+# (JARVIS_BUNDLE_ID, APPLE_TEAM_ID) so no account data is committed.
