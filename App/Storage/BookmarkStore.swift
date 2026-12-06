@@ -44,6 +44,19 @@ actor BookmarkStore {
     private var folders: [AuthorizedFolder] = []
     private var loaded = false
 
+    // One definition of the on-disk format: writing and reading must agree on dates.
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
     /// - Parameter protectedDirectories: locations (JARVIS's own data) that may never lie inside an authorized folder.
     init(fileURL: URL, protectedDirectories: [URL] = []) {
         self.fileURL = fileURL
@@ -165,7 +178,7 @@ actor BookmarkStore {
         if FileManager.default.fileExists(atPath: fileURL.path) {
             let data = try Data(contentsOf: fileURL)
             do {
-                folders = try JSONDecoder().decode([AuthorizedFolder].self, from: data)
+                folders = try Self.decoder.decode([AuthorizedFolder].self, from: data)
             } catch {
                 // Keep the unreadable file for inspection instead of overwriting it with an empty list.
                 let aside = fileURL.deletingLastPathComponent().appendingPathComponent("folders.unreadable-\(Int(Date().timeIntervalSince1970)).json")
@@ -179,10 +192,7 @@ actor BookmarkStore {
     private func persist() throws {
         let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(folders)
+        let data = try Self.encoder.encode(folders)
         try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         var values = URLResourceValues()
         values.isExcludedFromBackup = true      // bookmarks are device-specific
